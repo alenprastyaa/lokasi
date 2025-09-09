@@ -1,8 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
-const os = require("os");
-const si = require("systeminformation");
+const UAParser = require("ua-parser-js");
 
 const sequelize = require("./config/database");
 const ipGeolocationRoutes = require("./routes/ipGeolocationRoutes");
@@ -27,86 +26,15 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 app.use("/api/ip-geolocation", ipGeolocationRoutes);
 
-async function getDeviceInfo() {
-    const data = await si.get({
-        system: 'manufacturer, model, version',
-        cpu: 'manufacturer, brand, speed, cores, physicalCores',
-        mem: 'total, free, used',
-        osInfo: 'platform, distro, release, kernel, arch',
-        versions: 'node, npm',
-        battery: 'isCharging, percent'
-    });
-    return data;
-}
-
-async function getRunningApplications() {
-    const processes = await si.processes();
-    const applications = processes.list
-        .filter(proc => proc.path.startsWith('/Applications'))
-        .map(proc => ({
-            pid: proc.pid,
-            name: proc.name,
-            path: proc.path,
-            cpu: proc.cpu,
-            mem: proc.mem
-        }));
-    return applications;
-}
-
-async function getDeviceUsers() {
-    const users = await si.users();
-    const userNames = [...new Set(users.map(user => user.user))];
-    return userNames;
-}
-
-app.get("/device-info", async (req, res) => {
-  try {
-    const deviceInfo = await getDeviceInfo();
-    res.json({
-      success: true,
-      data: deviceInfo,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error getting device info",
-      error: error.message,
-    });
-  }
-});
-
-app.get("/running-applications", async (req, res) => {
-  try {
-    const apps = await getRunningApplications();
-    res.json({
-      success: true,
-      count: apps.length,
-      data: apps,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error getting running applications",
-      error: error.message,
-    });
-  }
-});
-
-app.get("/device-users", async (req, res) => {
-  try {
-    const users = await getDeviceUsers();
-    res.json({
-      success: true,
-      count: users.length,
-      data: users,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error getting device users",
-      error: error.message,
-    });
-  }
+app.get("/device-info", (req, res) => {
+  const ua = req.headers['user-agent'];
+  const parser = new UAParser(ua);
+  const deviceInfo = parser.getResult();
+  
+  res.json({
+    success: true,
+    data: deviceInfo,
+  });
 });
 
 app.get("/health", (req, res) => {
